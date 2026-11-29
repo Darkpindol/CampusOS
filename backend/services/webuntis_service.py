@@ -137,3 +137,67 @@ def get_timetable_data(start: date, end: date) -> dict[str, Any]:
 
 def get_timetable(start: date, end: date) -> list[dict[str, Any]]:
     return get_timetable_data(start, end)["lessons"]
+
+
+def get_subjects_data() -> dict[str, Any]:
+    config = _configured_values()
+
+    try:
+        import webuntis
+
+        with webuntis.Session(
+            server=config["server"],
+            school=config["school"],
+            username=config["username"],
+            password=config["password"],
+            useragent=config["useragent"],
+        ).login() as session:
+            schoolyear = session.schoolyears().current
+            periods = session.my_timetable(start=schoolyear.start, end=schoolyear.end)
+            subjects: dict[int, dict[str, Any]] = {}
+
+            for period in periods:
+                period_subjects = getattr(period, "subjects", None)
+                if not period_subjects:
+                    period_subjects = getattr(period, "subject", None)
+                if period_subjects is None:
+                    continue
+
+                if isinstance(period_subjects, (str, bytes)):
+                    period_subjects = [period_subjects]
+                else:
+                    try:
+                        period_subjects = list(period_subjects)
+                    except TypeError:
+                        period_subjects = [period_subjects]
+
+                for subject in period_subjects:
+                    subject_id = getattr(subject, "id", None)
+                    name = str(getattr(subject, "name", "") or "").strip()
+                    if subject_id is None or not name:
+                        continue
+
+                    try:
+                        long_name = str(getattr(subject, "long_name", "") or "").strip()
+                    except Exception as exc:
+                        logger.warning(
+                            "WebUntis subject description unavailable (%s).",
+                            type(exc).__name__,
+                        )
+                        long_name = ""
+
+                    subjects[int(subject_id)] = {
+                        "id": int(subject_id),
+                        "name": name,
+                        "long_name": long_name,
+                    }
+
+            return {
+                "schoolyear": str(schoolyear.name),
+                "subjects": sorted(subjects.values(), key=lambda item: item["name"].casefold()),
+            }
+    except WebUntisNotConfigured:
+        raise
+    except Exception as exc:
+        logger.warning("WebUntis subject request failed (%s).", type(exc).__name__)
+        raise WebUntisUnavailable from exc

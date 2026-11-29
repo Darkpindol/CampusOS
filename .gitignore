@@ -1,6 +1,9 @@
 # Environment variables
 .env
 .env.*
+/CampusOS.db
+/CampusOS.db-shm
+/CampusOS.db-wal
 
 # Python
 __pycache__/

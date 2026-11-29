@@ -7,6 +7,7 @@
   <title>CampusOS · Stundenplan</title>
   <link rel="stylesheet" href="./css/style.css">
   <link rel="stylesheet" href="./css/timetable.css">
+  <link rel="stylesheet" href="./css/subjects.css">
 </head>
 <body>
   <div class="app-shell">
@@ -20,7 +21,7 @@
       </a>
       <nav class="sidebar-nav" aria-label="Hauptnavigation">
         <p class="nav-label">Main</p>
-        <a class="nav-item nav-item--active" href="#stundenplan" aria-current="page">
+        <a class="nav-item nav-item--active" href="#stundenplan" data-nav-view="timetable" aria-current="page">
           <span class="nav-icon" aria-hidden="true">▦</span>
           <span class="nav-text">Stundenplan</span>
         </a>
@@ -28,7 +29,7 @@
         <div class="nav-item nav-item--future" aria-disabled="true"><span class="nav-icon" aria-hidden="true">✓</span><span class="nav-text">Aufgaben &amp; Lernen</span></div>
         <div class="nav-item nav-item--future" aria-disabled="true"><span class="nav-icon" aria-hidden="true">↗</span><span class="nav-text">Bewerbungen</span></div>
         <div class="nav-item nav-item--future" aria-disabled="true"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-text">Dokumente</span></div>
-        <div class="nav-item nav-item--future" aria-disabled="true"><span class="nav-icon" aria-hidden="true">◉</span><span class="nav-text">Noten &amp; Fächer</span></div>
+        <a class="nav-item" href="#noten-faecher" data-nav-view="subjects"><span class="nav-icon" aria-hidden="true">◉</span><span class="nav-text">Noten &amp; Fächer</span></a>
         <p class="nav-label nav-label--settings">Workspace</p>
         <div class="nav-item nav-item--future" aria-disabled="true"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-text">Einstellungen</span></div>
       </nav>
@@ -38,7 +39,8 @@
       </div>
     </aside>
 
-    <main class="main-content" id="stundenplan">
+    <main class="main-content">
+      <section class="app-view" id="stundenplan" data-app-view="timetable">
       <header class="page-header">
         <div>
           <p class="eyebrow">CampusOS</p>
@@ -81,8 +83,84 @@
         <span class="footer-indicator" aria-hidden="true"></span>
         <span>Stundenplandaten werden sicher über das Backend geladen.</span>
       </footer>
+      </section>
+
+      <section class="app-view subjects-view" id="noten-faecher" data-app-view="subjects" hidden>
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">CampusOS <span aria-hidden="true">/</span> FÄCHER</p>
+            <h1>Noten &amp; Fächer</h1>
+            <p class="page-subtitle">Deine Fächer aus WebUntis und deine manuell eingetragenen Noten.</p>
+          </div>
+        </header>
+
+        <div class="subjects-layout">
+          <section class="timetable-panel subjects-panel" aria-labelledby="subjects-title">
+            <div class="panel-header">
+              <div>
+                <p class="eyebrow">WebUntis</p>
+                <h2 id="subjects-title">Deine Fächer</h2>
+                <p class="week-range" id="subjects-schoolyear"></p>
+              </div>
+              <button class="refresh-button" id="refresh-subjects" type="button">
+                <span aria-hidden="true">↻</span><span>Aktualisieren</span>
+              </button>
+            </div>
+            <p class="connection-status" id="subjects-status" role="status" aria-live="polite">Fächer werden geladen …</p>
+            <div class="subjects-grid" id="subjects-grid" hidden></div>
+            <div class="subjects-empty" id="subjects-empty" hidden>
+              <h3>Keine Fächer gefunden</h3>
+              <p>WebUntis hat für das aktuelle Schuljahr keine Fächer in deinem Stundenplan geliefert.</p>
+            </div>
+          </section>
+
+          <section class="timetable-panel grades-panel" aria-labelledby="grades-title">
+            <div class="panel-header">
+              <div>
+                <p class="eyebrow">Persönlicher Überblick</p>
+                <h2 id="grades-title">Noten</h2>
+                <p class="week-range">Noten werden manuell eingetragen.</p>
+              </div>
+            </div>
+
+            <p class="grade-store-status" id="grade-store-status" role="status" aria-live="polite">SQLite wird geprüft …</p>
+            <form class="grade-form" id="grade-form">
+              <fieldset class="grade-form-fields" id="grade-fields" disabled>
+                <label class="grade-field grade-field--wide" for="grade-subject">
+                  <span>Fach</span>
+                  <select id="grade-subject" name="subject_id" required>
+                    <option value="">Fach auswählen</option>
+                  </select>
+                </label>
+                <div class="grade-form-row">
+                  <label class="grade-field" for="grade-value">
+                    <span>Note (1 bis 5)</span>
+                    <input id="grade-value" name="grade" type="number" min="1" max="5" step="0.01" required>
+                  </label>
+                  <label class="grade-field" for="grade-date">
+                    <span>Datum</span>
+                    <input id="grade-date" name="graded_on" type="date" required>
+                  </label>
+                </div>
+                <label class="grade-field grade-field--wide" for="grade-assessment">
+                  <span>Bezeichnung (optional)</span>
+                  <input id="grade-assessment" name="assessment" type="text" maxlength="120">
+                </label>
+                <button class="grade-submit" type="submit">Note speichern</button>
+              </fieldset>
+            </form>
+            <p class="grade-message" id="grade-message" role="status" aria-live="polite"></p>
+            <div class="grade-list" id="grade-list" hidden></div>
+            <div class="grades-empty" id="grades-empty" hidden>
+              <p>Noch keine Noten eingetragen.</p>
+            </div>
+          </section>
+        </div>
+      </section>
     </main>
   </div>
   <script type="module" src="./js/timetable.js"></script>
+  <script type="module" src="./js/subjects.js"></script>
+  <script type="module" src="./js/navigation.js"></script>
 </body>
 </html>
