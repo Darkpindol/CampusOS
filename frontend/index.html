@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>CampusOS · Stundenplan</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/timetable.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="CampusOS Startseite">
+        <span class="brand-mark" aria-hidden="true">C</span>
+        <span class="brand-copy">
+          <strong>CampusOS</strong>
+          <small>Academic workspace</small>
+        </span>
+      </a>
+      <nav class="sidebar-nav" aria-label="Hauptnavigation">
+        <p class="nav-label">Main</p>
+        <a class="nav-item nav-item--active" href="#stundenplan" aria-current="page">
+          <span class="nav-icon" aria-hidden="true">▦</span>
+          <span class="nav-text">Stundenplan</span>
+          <span class="nav-badge">MVP</span>
+        </a>
+        <div class="nav-item nav-item--future" aria-disabled="true"><span class="nav-icon" aria-hidden="true">◫</span><span class="nav-text">Dashboard</span></div>
+        <div class="nav-item nav-item--future" aria-disabled="true"><span class="nav-icon" aria-hidden="true">✓</span><span class="nav-text">Aufgaben &amp; Lernen</span></div>
+        <div class="nav-item nav-item--future" aria-disabled="true"><span class="nav-icon" aria-hidden="true">↗</span><span class="nav-text">Bewerbungen</span></div>
+        <div class="nav-item nav-item--future" aria-disabled="true"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-text">Dokumente</span></div>
+        <div class="nav-item nav-item--future" aria-disabled="true"><span class="nav-icon" aria-hidden="true">◉</span><span class="nav-text">Noten &amp; Fächer</span></div>
+        <p class="nav-label nav-label--settings">Workspace</p>
+        <div class="nav-item nav-item--future" aria-disabled="true"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-text">Einstellungen</span></div>
+      </nav>
+      <div class="sidebar-footer">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>Persönlicher Workspace</span>
+      </div>
+    </aside>
+
+    <main class="main-content" id="stundenplan">
+      <header class="page-header">
+        <div>
+          <p class="eyebrow">CampusOS <span aria-hidden="true">/</span> MVP</p>
+          <h1>Stundenplan</h1>
+          <p class="page-subtitle">Deine Unterrichtswoche auf einen Blick.</p>
+        </div>
+        <div class="week-controls" aria-label="Wochensteuerung">
+          <button class="icon-button" id="previous-week" type="button" aria-label="Vorherige Woche"><span aria-hidden="true">←</span></button>
+          <button class="today-button" id="current-week" type="button">Heute</button>
+          <button class="icon-button" id="next-week" type="button" aria-label="Nächste Woche"><span aria-hidden="true">→</span></button>
+        </div>
+      </header>
+
+      <section class="timetable-panel" aria-labelledby="week-title">
+        <div class="panel-header">
+          <div>
+            <p class="eyebrow">Wochenübersicht</p>
+            <h2 id="week-title">Stundenplan</h2>
+            <p class="week-range" id="week-range"></p>
+          </div>
+          <button class="refresh-button" id="refresh-week" type="button">
+            <span aria-hidden="true">↻</span><span>Aktualisieren</span>
+          </button>
+        </div>
+        <p class="connection-status" id="connection-status" role="status" aria-live="polite">Stundenplan wird geladen …</p>
+        <div class="calendar-shell" id="calendar-shell" hidden>
+          <div class="calendar-grid" id="calendar-grid" aria-label="Stundenplan der Woche"></div>
+        </div>
+        <div class="empty-state" id="empty-state" hidden>
+          <div class="empty-state-icon" aria-hidden="true">▦</div>
+          <h3>Keine Stunden in dieser Woche</h3>
+          <p>Für den ausgewählten Zeitraum wurden keine Unterrichtseinheiten von WebUntis geliefert.</p>
+        </div>
+        <div class="error-state" id="error-state" role="alert" hidden>
+          <div class="error-state-icon" aria-hidden="true">!</div>
+          <div><h3>Stundenplan nicht verfügbar</h3><p id="error-message"></p></div>
+        </div>
+      </section>
+      <footer class="page-footer">
+        <span class="footer-indicator" aria-hidden="true"></span>
+        <span>Stundenplandaten werden sicher über das Backend geladen.</span>
+      </footer>
+    </main>
+  </div>
+  <script type="module" src="/js/timetable.js"></script>
+</body>
+</html>

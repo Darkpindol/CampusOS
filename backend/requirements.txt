@@ -1,0 +1,4 @@
+fastapi
+python-dotenv
+uvicorn[standard]
+webuntis==0.1.25
