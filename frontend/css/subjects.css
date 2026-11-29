@@ -63,14 +63,14 @@
   font: inherit;
   font-size: 11px;
 }
-.grade-field input:focus, .grade-field select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(156, 169, 255, 0.14); }
+.grade-field input:focus, .grade-field select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(192, 166, 255, 0.16); }
 .grade-form-row { display: grid; grid-template-columns: 0.8fr 1.2fr; gap: 10px; }
 .grade-submit {
   min-height: 39px;
   padding: 0 14px;
-  border: 1px solid #6575da;
+  border: 1px solid #8064d5;
   border-radius: 9px;
-  background: linear-gradient(135deg, #7181ef, #5869d7);
+  background: linear-gradient(135deg, #9276e8, #7055c4);
   color: #fff;
   font: inherit;
   font-size: 11px;

@@ -2,14 +2,23 @@ const views = Array.from(document.querySelectorAll("[data-app-view]"));
 const navigationLinks = Array.from(document.querySelectorAll("[data-nav-view]"));
 
 function selectedView() {
-  return window.location.hash === "#noten-faecher" ? "subjects" : "timetable";
+  if (window.location.hash === "#stundenplan") {
+    return "timetable";
+  }
+  if (window.location.hash === "#noten-faecher") {
+    return "subjects";
+  }
+  return "dashboard";
 }
 
 function renderNavigation() {
   const activeView = selectedView();
-  document.title = activeView === "subjects"
-    ? "CampusOS · Noten & Fächer"
-    : "CampusOS · Stundenplan";
+  const titles = {
+    dashboard: "CampusOS · Dashboard",
+    timetable: "CampusOS · Stundenplan",
+    subjects: "CampusOS · Noten & Fächer"
+  };
+  document.title = titles[activeView];
   views.forEach(function (view) {
     view.hidden = view.dataset.appView !== activeView;
   });

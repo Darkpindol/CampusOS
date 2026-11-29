@@ -3,16 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0d1421">
-  <title>CampusOS · Stundenplan</title>
+  <meta name="theme-color" content="#050505">
+  <title>CampusOS · Dashboard</title>
   <link rel="stylesheet" href="./css/style.css">
+  <link rel="stylesheet" href="./css/dashboard.css">
   <link rel="stylesheet" href="./css/timetable.css">
   <link rel="stylesheet" href="./css/subjects.css">
 </head>
 <body>
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="/" aria-label="CampusOS Startseite">
+      <a class="brand" href="#dashboard" aria-label="CampusOS Startseite">
         <span class="brand-mark" aria-hidden="true">C</span>
         <span class="brand-copy">
           <strong>CampusOS</strong>
@@ -21,11 +22,14 @@
       </a>
       <nav class="sidebar-nav" aria-label="Hauptnavigation">
         <p class="nav-label">Main</p>
-        <a class="nav-item nav-item--active" href="#stundenplan" data-nav-view="timetable" aria-current="page">
+        <a class="nav-item nav-item--active" href="#dashboard" data-nav-view="dashboard" aria-current="page">
+          <span class="nav-icon" aria-hidden="true">◫</span>
+          <span class="nav-text">Dashboard</span>
+        </a>
+        <a class="nav-item" href="#stundenplan" data-nav-view="timetable">
           <span class="nav-icon" aria-hidden="true">▦</span>
           <span class="nav-text">Stundenplan</span>
         </a>
-        <div class="nav-item nav-item--future" aria-disabled="true"><span class="nav-icon" aria-hidden="true">◫</span><span class="nav-text">Dashboard</span></div>
         <div class="nav-item nav-item--future" aria-disabled="true"><span class="nav-icon" aria-hidden="true">✓</span><span class="nav-text">Aufgaben &amp; Lernen</span></div>
         <div class="nav-item nav-item--future" aria-disabled="true"><span class="nav-icon" aria-hidden="true">↗</span><span class="nav-text">Bewerbungen</span></div>
         <div class="nav-item nav-item--future" aria-disabled="true"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-text">Dokumente</span></div>
@@ -40,7 +44,111 @@
     </aside>
 
     <main class="main-content">
-      <section class="app-view" id="stundenplan" data-app-view="timetable">
+      <section class="app-view dashboard-view" id="dashboard" data-app-view="dashboard">
+        <header class="page-header dashboard-page-header">
+          <div>
+            <p class="eyebrow">CampusOS <span aria-hidden="true">/</span> ÜBERSICHT</p>
+            <h1>Dashboard</h1>
+            <p class="page-subtitle">Dein Schultag auf einen Blick.</p>
+          </div>
+          <div class="dashboard-header-actions">
+            <time class="dashboard-date" id="dashboard-date"></time>
+            <button class="refresh-button" id="dashboard-refresh" type="button">
+              <span aria-hidden="true">↻</span><span>Aktualisieren</span>
+            </button>
+          </div>
+        </header>
+
+        <p class="connection-status" id="dashboard-status" role="status" aria-live="polite">CampusOS wird geladen …</p>
+
+        <div class="dashboard-grid">
+          <section class="dashboard-card dashboard-next-card" aria-labelledby="dashboard-next-title">
+            <div class="dashboard-card-heading">
+              <div>
+                <p class="eyebrow">Als Nächstes</p>
+                <h2 id="dashboard-next-title">Nächste Unterrichtsstunde</h2>
+              </div>
+              <span class="dashboard-card-icon" aria-hidden="true">◷</span>
+            </div>
+            <div class="dashboard-next-content" id="dashboard-next-content" aria-live="polite">
+              <p class="dashboard-loading">Stundenplan wird geladen …</p>
+            </div>
+            <a class="dashboard-card-link" href="#stundenplan">Zum Stundenplan <span aria-hidden="true">→</span></a>
+          </section>
+
+          <section class="dashboard-card dashboard-today-card" aria-labelledby="dashboard-today-title">
+            <div class="dashboard-card-heading">
+              <div>
+                <p class="eyebrow">Heute</p>
+                <h2 id="dashboard-today-title">Dein Stundenplan</h2>
+              </div>
+              <a class="dashboard-text-link" href="#stundenplan">Woche ansehen <span aria-hidden="true">→</span></a>
+            </div>
+            <div class="dashboard-lesson-list" id="dashboard-today-lessons">
+              <p class="dashboard-loading">Unterricht wird geladen …</p>
+            </div>
+          </section>
+
+          <section class="dashboard-card dashboard-progress-card" aria-labelledby="dashboard-progress-title">
+            <div class="dashboard-card-heading">
+              <div>
+                <p class="eyebrow">Persönlicher Überblick</p>
+                <h2 id="dashboard-progress-title">Fächer &amp; Noten</h2>
+              </div>
+              <a class="dashboard-text-link" href="#noten-faecher">Details <span aria-hidden="true">→</span></a>
+            </div>
+            <div class="dashboard-metrics">
+              <div class="dashboard-metric">
+                <span class="dashboard-metric-value" id="dashboard-subject-count">—</span>
+                <span class="dashboard-metric-label">Fächer aus WebUntis</span>
+              </div>
+              <div class="dashboard-metric">
+                <span class="dashboard-metric-value" id="dashboard-grade-count">—</span>
+                <span class="dashboard-metric-label">Eingetragene Noten</span>
+              </div>
+              <div class="dashboard-metric dashboard-metric--average">
+                <span class="dashboard-metric-value" id="dashboard-grade-average">—</span>
+                <span class="dashboard-metric-label">Notendurchschnitt</span>
+              </div>
+            </div>
+            <p class="dashboard-card-note" id="dashboard-academic-status">Fächer und Noten werden geladen …</p>
+          </section>
+
+          <section class="dashboard-card dashboard-tasks-card" aria-labelledby="dashboard-tasks-title">
+            <div class="dashboard-card-heading">
+              <div>
+                <p class="eyebrow">Planung</p>
+                <h2 id="dashboard-tasks-title">Aufgaben &amp; Deadlines</h2>
+              </div>
+              <span class="dashboard-card-icon dashboard-card-icon--muted" aria-hidden="true">✓</span>
+            </div>
+            <div class="dashboard-empty-content">
+              <span class="dashboard-empty-symbol" aria-hidden="true">＋</span>
+              <p>Das Aufgabenmodul ist noch nicht aktiv.</p>
+              <span>Hier erscheinen später deine Abgaben und Lernziele.</span>
+            </div>
+          </section>
+
+          <section class="dashboard-card dashboard-notices-card" aria-labelledby="dashboard-notices-title">
+            <div class="dashboard-card-heading">
+              <div>
+                <p class="eyebrow">Hinweise &amp; Termine</p>
+                <h2 id="dashboard-notices-title">Änderungen im Stundenplan</h2>
+              </div>
+            </div>
+            <div class="dashboard-notice-list" id="dashboard-notices">
+              <p class="dashboard-loading">Hinweise werden geladen …</p>
+            </div>
+          </section>
+        </div>
+
+        <footer class="page-footer">
+          <span class="footer-indicator" aria-hidden="true"></span>
+          <span>Stundenplan live aus WebUntis · Noten aus deinem lokalen Notenspeicher</span>
+        </footer>
+      </section>
+
+      <section class="app-view" id="stundenplan" data-app-view="timetable" hidden>
       <header class="page-header">
         <div>
           <p class="eyebrow">CampusOS</p>
@@ -159,6 +267,7 @@
       </section>
     </main>
   </div>
+  <script type="module" src="./js/dashboard.js"></script>
   <script type="module" src="./js/timetable.js"></script>
   <script type="module" src="./js/subjects.js"></script>
   <script type="module" src="./js/navigation.js"></script>

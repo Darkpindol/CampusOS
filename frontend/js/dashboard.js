@@ -1,0 +1,344 @@
+import { getGrades, getSubjects, getTimetable } from "./api.js";
+import { subjectColorHue } from "./subject-color.js";
+
+const elements = {
+  date: document.querySelector("#dashboard-date"),
+  refresh: document.querySelector("#dashboard-refresh"),
+  status: document.querySelector("#dashboard-status"),
+  nextContent: document.querySelector("#dashboard-next-content"),
+  todayLessons: document.querySelector("#dashboard-today-lessons"),
+  subjectCount: document.querySelector("#dashboard-subject-count"),
+  gradeCount: document.querySelector("#dashboard-grade-count"),
+  gradeAverage: document.querySelector("#dashboard-grade-average"),
+  academicStatus: document.querySelector("#dashboard-academic-status"),
+  notices: document.querySelector("#dashboard-notices")
+};
+
+const timeFormatter = new Intl.DateTimeFormat("de-AT", { hour: "2-digit", minute: "2-digit" });
+const dateFormatter = new Intl.DateTimeFormat("de-AT", { weekday: "long", day: "2-digit", month: "long" });
+let activeController = null;
+let requestNumber = 0;
+let nextLesson = null;
+let lastLoadedAt = 0;
+let lastLoadedDate = "";
+let timetableEntries = [];
+
+function addDays(date, days) {
+  const result = new Date(date);
+  result.setDate(result.getDate() + days);
+  return result;
+}
+
+function dateKey(date) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+}
+
+function parseLesson(lesson) {
+  const start = new Date(lesson.start);
+  const end = new Date(lesson.end);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
+    return null;
+  }
+  return { lesson, start, end };
+}
+
+function makeElement(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) {
+    element.className = className;
+  }
+  if (text !== undefined) {
+    element.textContent = text;
+  }
+  return element;
+}
+
+function subjectName(lesson) {
+  return typeof lesson.subject === "string" && lesson.subject.trim()
+    ? lesson.subject.trim()
+    : "Unterricht";
+}
+
+function lessonMeta(lesson) {
+  return [lesson.room, lesson.teacher]
+    .filter((value) => typeof value === "string" && value.trim())
+    .map((value) => value.trim());
+}
+
+function setStatus(message, state) {
+  elements.status.textContent = message;
+  elements.status.dataset.state = state;
+}
+
+function renderNextLesson(entries, now = new Date()) {
+  const available = entries
+    .filter((entry) => entry.lesson.status !== "cancelled" && entry.end > now)
+    .sort((first, second) => first.start - second.start);
+  const current = available.find((entry) => entry.start <= now && entry.end > now);
+  nextLesson = current || available[0] || null;
+  elements.nextContent.replaceChildren();
+
+  if (!nextLesson) {
+    elements.nextContent.appendChild(makeElement(
+      "p",
+      "dashboard-next-empty",
+      "In den nächsten 7 Tagen sind keine Unterrichtsstunden eingetragen."
+    ));
+    return;
+  }
+
+  const lesson = nextLesson.lesson;
+  const card = makeElement("div", "dashboard-next-lesson");
+  card.style.setProperty("--subject-hue", subjectColorHue(subjectName(lesson)).toFixed(2));
+  card.appendChild(makeElement("strong", "dashboard-next-subject", subjectName(lesson)));
+
+  const details = lessonMeta(lesson);
+  details.push(timeFormatter.format(nextLesson.start) + "–" + timeFormatter.format(nextLesson.end));
+  if (dateKey(nextLesson.start) !== dateKey(now)) {
+    details.unshift(dateFormatter.format(nextLesson.start));
+  }
+  card.appendChild(makeElement("p", "dashboard-next-meta", details.join(" · ")));
+
+  const countdown = makeElement("span", "dashboard-countdown");
+  countdown.id = "dashboard-countdown";
+  card.appendChild(countdown);
+  elements.nextContent.appendChild(card);
+  updateCountdown(now);
+}
+
+function updateCountdown(now = new Date()) {
+  if (nextLesson && nextLesson.end <= now && timetableEntries.length) {
+    renderNextLesson(timetableEntries, now);
+    return;
+  }
+  const countdown = document.querySelector("#dashboard-countdown");
+  if (!countdown || !nextLesson) {
+    return;
+  }
+
+  const minutesUntilStart = Math.ceil((nextLesson.start.getTime() - now.getTime()) / 60000);
+  if (minutesUntilStart <= 0 && nextLesson.end > now) {
+    const minutesRemaining = Math.max(1, Math.ceil((nextLesson.end.getTime() - now.getTime()) / 60000));
+    countdown.textContent = "Läuft gerade · endet in " + minutesRemaining + " Min.";
+    countdown.dataset.state = "current";
+    return;
+  }
+
+  let countdownText;
+  if (dateKey(nextLesson.start) !== dateKey(now)) {
+    countdownText = "Beginnt " + dateFormatter.format(nextLesson.start) + " · " + timeFormatter.format(nextLesson.start);
+  } else if (minutesUntilStart < 60) {
+    countdownText = "Beginnt in " + Math.max(0, minutesUntilStart) + " Min.";
+  } else {
+    const hours = Math.floor(minutesUntilStart / 60);
+    const minutes = minutesUntilStart % 60;
+    countdownText = "Beginnt in " + hours + " Std." + (minutes ? " " + minutes + " Min." : "");
+  }
+  countdown.textContent = countdownText;
+  countdown.dataset.state = "upcoming";
+}
+
+function renderToday(entries, today) {
+  const todayEntries = entries
+    .filter((entry) => dateKey(entry.start) === dateKey(today))
+    .sort((first, second) => first.start - second.start);
+  elements.todayLessons.replaceChildren();
+
+  if (!todayEntries.length) {
+    elements.todayLessons.appendChild(makeElement("p", "dashboard-next-empty", "Heute sind keine Unterrichtsstunden eingetragen."));
+    return;
+  }
+
+  todayEntries.forEach(function (entry) {
+    const lesson = entry.lesson;
+    const row = makeElement("article", "dashboard-lesson-row");
+    row.style.setProperty("--subject-hue", subjectColorHue(subjectName(lesson)).toFixed(2));
+    row.appendChild(makeElement(
+      "time",
+      "dashboard-lesson-time",
+      timeFormatter.format(entry.start) + "–" + timeFormatter.format(entry.end)
+    ));
+    const details = makeElement("div", "dashboard-lesson-details");
+    details.appendChild(makeElement("strong", "dashboard-lesson-subject", subjectName(lesson)));
+    const meta = lessonMeta(lesson);
+    details.appendChild(makeElement("span", "dashboard-lesson-room", meta.join(" · ") || "Keine Raum- oder Lehrerangabe"));
+    row.appendChild(details);
+
+    if (lesson.status === "cancelled" || lesson.status === "changed") {
+      const label = lesson.status === "cancelled" ? "Entfällt" : "Geändert";
+      const status = makeElement("span", "dashboard-lesson-status", label);
+      status.dataset.status = lesson.status;
+      row.appendChild(status);
+    }
+    elements.todayLessons.appendChild(row);
+  });
+}
+
+function renderNotices(entries) {
+  const notices = entries
+    .filter((entry) => entry.lesson.status === "cancelled" || entry.lesson.status === "changed")
+    .sort((first, second) => first.start - second.start);
+  elements.notices.replaceChildren();
+
+  if (!notices.length) {
+    elements.notices.appendChild(makeElement("p", "dashboard-notice-empty", "Für die nächsten 7 Tage sind keine Stundenplanänderungen eingetragen."));
+    return;
+  }
+
+  notices.forEach(function (entry) {
+    const lesson = entry.lesson;
+    const item = makeElement("article", "dashboard-notice");
+    item.style.setProperty("--subject-hue", subjectColorHue(subjectName(lesson)).toFixed(2));
+    const main = makeElement("div", "dashboard-notice__main");
+    main.appendChild(makeElement("strong", "dashboard-notice__subject", subjectName(lesson)));
+    main.appendChild(makeElement(
+      "span",
+      "dashboard-notice__meta",
+      dateFormatter.format(entry.start) + " · " + timeFormatter.format(entry.start) + "–" + timeFormatter.format(entry.end)
+    ));
+    item.appendChild(main);
+    const status = makeElement("span", "dashboard-notice__status", lesson.status === "cancelled" ? "Entfällt" : "Geändert");
+    status.dataset.status = lesson.status;
+    item.appendChild(status);
+    elements.notices.appendChild(item);
+  });
+}
+
+function renderAcademicSummary(subjectResult, grades) {
+  const subjects = subjectResult.subjects;
+  elements.subjectCount.textContent = String(subjects.length);
+  elements.gradeCount.textContent = String(grades.length);
+  const average = grades.length
+    ? grades.reduce((sum, grade) => sum + Number(grade.grade), 0) / grades.length
+    : null;
+  elements.gradeAverage.textContent = average === null
+    ? "—"
+    : new Intl.NumberFormat("de-AT", { maximumFractionDigits: 2 }).format(average);
+  elements.academicStatus.textContent = grades.length
+    ? "Noten aus deinem lokalen SQLite-Speicher."
+    : "Noch keine Noten eingetragen.";
+  elements.academicStatus.dataset.state = "ready";
+}
+
+function renderAcademicUnavailable(message) {
+  elements.subjectCount.textContent = "—";
+  elements.gradeCount.textContent = "—";
+  elements.gradeAverage.textContent = "—";
+  elements.academicStatus.textContent = message;
+  elements.academicStatus.dataset.state = "error";
+}
+
+async function loadDashboard() {
+  if (activeController) {
+    activeController.abort();
+  }
+  activeController = new AbortController();
+  const controller = activeController;
+  const thisRequest = ++requestNumber;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const end = addDays(today, 6);
+
+  timetableEntries = [];
+  nextLesson = null;
+  elements.nextContent.replaceChildren(makeElement("p", "dashboard-loading", "Stundenplan wird geladen …"));
+  elements.todayLessons.replaceChildren(makeElement("p", "dashboard-loading", "Unterricht wird geladen …"));
+  elements.notices.replaceChildren(makeElement("p", "dashboard-loading", "Hinweise werden geladen …"));
+  elements.date.dateTime = dateKey(today);
+  elements.date.textContent = dateFormatter.format(today);
+  elements.refresh.disabled = true;
+  setStatus("CampusOS wird aktualisiert …", "loading");
+
+  const results = await Promise.allSettled([
+    getTimetable(today, end, controller.signal),
+    getSubjects(controller.signal)
+  ]);
+  if (thisRequest !== requestNumber) {
+    return;
+  }
+
+  const errors = [];
+  const timetableResult = results[0];
+  let entries = [];
+  if (timetableResult.status === "fulfilled") {
+    entries = timetableResult.value.lessons.map(parseLesson).filter(Boolean);
+    timetableEntries = entries;
+    renderNextLesson(entries);
+    renderToday(entries, today);
+    renderNotices(entries);
+  } else if (timetableResult.reason?.name !== "AbortError") {
+    errors.push("Stundenplan");
+    elements.nextContent.replaceChildren(makeElement("p", "dashboard-next-empty", timetableResult.reason.message));
+    elements.todayLessons.replaceChildren(makeElement("p", "dashboard-next-empty", "Der heutige Stundenplan ist gerade nicht verfügbar."));
+    elements.notices.replaceChildren(makeElement("p", "dashboard-notice-empty", "Änderungen konnten nicht geladen werden."));
+  }
+
+  const subjectsResult = results[1];
+  if (subjectsResult.status === "fulfilled") {
+    const subjectPayload = subjectsResult.value;
+    if (subjectPayload.grade_store_available === true) {
+      try {
+        const grades = await getGrades(controller.signal);
+        if (thisRequest !== requestNumber) {
+          return;
+        }
+        renderAcademicSummary(subjectPayload, grades);
+      } catch (error) {
+        if (error.name === "AbortError" || thisRequest !== requestNumber) {
+          return;
+        }
+        errors.push("Noten");
+        renderAcademicUnavailable("Noten konnten gerade nicht aus SQLite geladen werden.");
+      }
+    } else {
+      errors.push("Notenspeicher");
+      elements.subjectCount.textContent = String(subjectPayload.subjects.length);
+      elements.gradeCount.textContent = "—";
+      elements.gradeAverage.textContent = "—";
+      elements.academicStatus.textContent = subjectPayload.grade_store_message || "Der lokale Notenspeicher ist nicht verfügbar.";
+      elements.academicStatus.dataset.state = "error";
+    }
+  } else if (subjectsResult.reason?.name !== "AbortError") {
+    errors.push("Fächer und Noten");
+    renderAcademicUnavailable("Fächer und Noten sind gerade nicht verfügbar.");
+  }
+
+  if (thisRequest !== requestNumber) {
+    return;
+  }
+  lastLoadedAt = Date.now();
+  lastLoadedDate = dateKey(new Date());
+  elements.refresh.disabled = false;
+  if (errors.length) {
+    const state = timetableResult.status === "fulfilled" ? "connected" : "error";
+    setStatus(
+      timetableResult.status === "fulfilled"
+        ? "Stundenplan live aus WebUntis · " + errors.join(" und ") + " nicht verfügbar."
+        : "Daten konnten nicht vollständig geladen werden.",
+      state
+    );
+  } else {
+    setStatus("Live-Daten aus WebUntis · aktualisiert um " + timeFormatter.format(new Date()), "connected");
+  }
+}
+
+elements.refresh.addEventListener("click", loadDashboard);
+window.addEventListener("campusos:view-change", function (event) {
+  if (event.detail.view === "dashboard") {
+    updateCountdown();
+    if (Date.now() - lastLoadedAt > 120000) {
+      loadDashboard();
+    }
+  }
+});
+
+window.setInterval(function () {
+  if (lastLoadedDate && lastLoadedDate !== dateKey(new Date()) && (!window.location.hash || window.location.hash === "#dashboard")) {
+    loadDashboard();
+    return;
+  }
+  updateCountdown();
+}, 30000);
+if (!window.location.hash || window.location.hash === "#dashboard") {
+  loadDashboard();
+}
