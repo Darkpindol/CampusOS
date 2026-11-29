@@ -79,7 +79,86 @@ function minutesSinceMidnight(date) {
   return date.getHours() * 60 + date.getMinutes();
 }
 
-function renderCalendar(lessons) {
+function normalizedLessonValue(value) {
+  return typeof value === "string" ? value.trim().toLocaleLowerCase("de-AT") : "";
+}
+
+function canMergeDoubleLesson(previous, next, breakMinutes) {
+  const previousLesson = previous.lesson;
+  const nextLesson = next.lesson;
+  const fields = ["subject", "room", "teacher", "status", "note"];
+
+  if (breakMinutes < 0 || breakMinutes > 15) {
+    return false;
+  }
+
+  if (dateKey(previous.start) !== dateKey(next.start)) {
+    return false;
+  }
+
+  if (!normalizedLessonValue(previousLesson.subject)) {
+    return false;
+  }
+
+  return fields.every(function (field) {
+    return normalizedLessonValue(previousLesson[field]) === normalizedLessonValue(nextLesson[field]);
+  });
+}
+
+function mergeDoubleLessons(lessons) {
+  const lessonGroups = new Map();
+
+  lessons.forEach(function (entry) {
+    const lesson = entry.lesson;
+    const groupKey = JSON.stringify([
+      dateKey(entry.start),
+      normalizedLessonValue(lesson.subject),
+      normalizedLessonValue(lesson.room),
+      normalizedLessonValue(lesson.teacher),
+      normalizedLessonValue(lesson.status),
+      normalizedLessonValue(lesson.note)
+    ]);
+
+    if (!lessonGroups.has(groupKey)) {
+      lessonGroups.set(groupKey, []);
+    }
+    lessonGroups.get(groupKey).push(entry);
+  });
+
+  const merged = [];
+  lessonGroups.forEach(function (group) {
+    const sortedGroup = group.slice().sort(function (first, second) {
+      return first.start - second.start;
+    });
+    const mergedGroup = [];
+
+    sortedGroup.forEach(function (entry) {
+      const previous = mergedGroup[mergedGroup.length - 1];
+      if (previous) {
+        const breakMinutes = (entry.start.getTime() - previous.end.getTime()) / 60000;
+        if (canMergeDoubleLesson(previous, entry, breakMinutes)) {
+          previous.end = entry.end;
+          previous.periodCount += entry.periodCount || 1;
+          return;
+        }
+      }
+
+      mergedGroup.push({
+        lesson: entry.lesson,
+        start: entry.start,
+        end: entry.end,
+        periodCount: 1
+      });
+    });
+
+    merged.push.apply(merged, mergedGroup);
+  });
+
+  return merged.sort(function (first, second) {
+    return first.start - second.start;
+  });
+}
+function renderCalendar(lessons, schoolTimeMarkers) {
   clearCalendar();
 
   if (lessons.length === 0) {
@@ -107,20 +186,27 @@ function renderCalendar(lessons) {
     return;
   }
 
+  const displayLessons = mergeDoubleLessons(validLessons);
   const visibleDates = [];
   for (let day = 0; day < 5; day += 1) {
     visibleDates.push(addDays(weekStart, day));
   }
 
-  let firstMinute = Math.min.apply(null, validLessons.map(function (entry) {
+  const schoolTimeMinutes = Array.isArray(schoolTimeMarkers)
+    ? schoolTimeMarkers.filter(function (minute) {
+        return Number.isInteger(minute) && minute >= 0 && minute <= 1440;
+      })
+    : [];
+  const lessonStartMinutes = validLessons.map(function (entry) {
     return minutesSinceMidnight(entry.start);
-  }));
-  let lastMinute = Math.max.apply(null, validLessons.map(function (entry) {
+  });
+  const lessonEndMinutes = validLessons.map(function (entry) {
     return minutesSinceMidnight(entry.end);
-  }));
-
-  firstMinute = Math.floor(firstMinute / 60) * 60;
-  lastMinute = Math.ceil(lastMinute / 60) * 60;
+  });
+  const allStartMarkers = lessonStartMinutes.concat(schoolTimeMinutes);
+  const allEndMarkers = lessonEndMinutes.concat(schoolTimeMinutes);
+  let firstMinute = Math.min.apply(null, allStartMarkers);
+  let lastMinute = Math.max.apply(null, allEndMarkers);
   if (lastMinute <= firstMinute) {
     lastMinute = firstMinute + 60;
   }
@@ -137,26 +223,51 @@ function renderCalendar(lessons) {
     grid.appendChild(header);
   });
 
+  const timeMarkerMinutes = new Set(schoolTimeMinutes);
+  validLessons.forEach(function (entry) {
+    timeMarkerMinutes.add(minutesSinceMidnight(entry.start));
+    timeMarkerMinutes.add(minutesSinceMidnight(entry.end));
+  });
+
+  const orderedTimeMarkers = Array.from(timeMarkerMinutes).sort(function (first, second) {
+    return first - second;
+  });
   const timeAxis = makeElement("div", "calendar-time-axis");
   timeAxis.style.height = trackHeight + "px";
-  for (let minute = firstMinute; minute <= lastMinute; minute += 60) {
+  orderedTimeMarkers.forEach(function (minute, index) {
     const labelDate = new Date(weekStart);
     labelDate.setHours(Math.floor(minute / 60), minute % 60, 0, 0);
     const label = makeElement("span", "time-label", timeFormatter.format(labelDate));
+    const previousMinute = orderedTimeMarkers[index - 1];
+    const nextMinute = orderedTimeMarkers[index + 1];
+
+
+    if (nextMinute !== undefined && nextMinute - minute < 10) {
+      label.classList.add("time-label--dense-before");
+    } else if (previousMinute !== undefined && minute - previousMinute < 10) {
+      label.classList.add("time-label--dense-after");
+    }
+
     label.style.top = ((minute - firstMinute) * pixelsPerMinute) + "px";
     timeAxis.appendChild(label);
-  }
+  });
   grid.appendChild(timeAxis);
 
   const tracks = new Map();
   visibleDates.forEach(function (date) {
     const track = makeElement("div", "calendar-day-track");
     track.style.height = trackHeight + "px";
+    orderedTimeMarkers.forEach(function (minute) {
+      const marker = makeElement("span", "calendar-time-mark");
+      marker.setAttribute("aria-hidden", "true");
+      marker.style.top = ((minute - firstMinute) * pixelsPerMinute) + "px";
+      track.appendChild(marker);
+    });
     tracks.set(dateKey(date), track);
     grid.appendChild(track);
   });
 
-  validLessons.forEach(function (entry) {
+  displayLessons.forEach(function (entry) {
     const track = tracks.get(dateKey(entry.start));
     if (!track) {
       return;
@@ -165,7 +276,10 @@ function renderCalendar(lessons) {
     const lesson = entry.lesson;
     const startOffset = minutesSinceMidnight(entry.start) - firstMinute;
     const duration = minutesSinceMidnight(entry.end) - minutesSinceMidnight(entry.start);
-    const card = makeElement("article", "lesson-card");
+    const cardClass = entry.periodCount > 1
+      ? "lesson-card lesson-card--double"
+      : "lesson-card";
+    const card = makeElement("article", cardClass);
     const subject = typeof lesson.subject === "string" && lesson.subject.trim()
       ? lesson.subject.trim()
       : "Unterricht";
@@ -187,6 +301,12 @@ function renderCalendar(lessons) {
     }
     details.push(startText + "–" + endText);
     card.appendChild(makeElement("span", "lesson-meta", details.join(" · ")));
+    if (entry.periodCount > 1) {
+      const periodLabel = entry.periodCount === 2
+        ? "Doppelstunde"
+        : entry.periodCount + " Unterrichtsstunden";
+      card.appendChild(makeElement("span", "lesson-period-count", periodLabel));
+    }
 
     if (lesson.status === "cancelled") {
       card.appendChild(makeElement("span", "lesson-status", "Entfällt"));
@@ -220,7 +340,7 @@ async function loadWeek() {
       return;
     }
 
-    renderCalendar(result.lessons);
+    renderCalendar(result.lessons, result.time_markers);
     if (elements.error.hidden) {
       const updatedAt = new Intl.DateTimeFormat("de-AT", {
         hour: "2-digit",

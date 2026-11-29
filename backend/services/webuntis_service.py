@@ -59,7 +59,7 @@ def _iso(value: Any) -> str:
     return value.isoformat(timespec="minutes")
 
 
-def get_timetable(start: date, end: date) -> list[dict[str, Any]]:
+def get_timetable_data(start: date, end: date) -> dict[str, Any]:
     config = _configured_values()
 
     try:
@@ -74,12 +74,32 @@ def get_timetable(start: date, end: date) -> list[dict[str, Any]]:
         ).login() as session:
             periods = session.my_timetable(start=start, end=end)
             lessons = []
+            time_markers: set[int] = set()
+            try:
+                for day in session.timegrid_units():
+                    for unit in day.time_units:
+                        time_markers.add(unit.start.hour * 60 + unit.start.minute)
+                        time_markers.add(unit.end.hour * 60 + unit.end.minute)
+            except Exception as exc:
+                logger.warning("WebUntis time grid unavailable (%s).", type(exc).__name__)
+            unavailable_metadata: set[str] = set()
+
+            def names_for(period: Any, field: str) -> list[str]:
+                if field in unavailable_metadata:
+                    return []
+                try:
+                    return _names(getattr(period, field, None))
+                except Exception as exc:
+                    unavailable_metadata.add(field)
+                    logger.warning("WebUntis %s metadata unavailable (%s).", field, type(exc).__name__)
+                    return []
+
             for index, period in enumerate(periods):
-                subjects = _names(getattr(period, "subjects", None))
+                subjects = names_for(period, "subjects")
                 if not subjects:
-                    subjects = _names(getattr(period, "subject", None))
-                rooms = _names(getattr(period, "rooms", None))
-                teachers = _names(getattr(period, "teachers", None))
+                    subjects = names_for(period, "subject")
+                rooms = names_for(period, "rooms")
+                teachers = names_for(period, "teachers")
                 starts_at = _iso(getattr(period, "start", None))
                 ends_at = _iso(getattr(period, "end", None))
                 status_code = getattr(period, "code", None)
@@ -107,9 +127,13 @@ def get_timetable(start: date, end: date) -> list[dict[str, Any]]:
                         "note": str(substitution).strip() if substitution else "",
                     }
                 )
-            return lessons
+            return {"lessons": lessons, "time_markers": sorted(time_markers)}
     except WebUntisNotConfigured:
         raise
     except Exception as exc:
         logger.warning("WebUntis request failed (%s).", type(exc).__name__)
         raise WebUntisUnavailable from exc
+
+
+def get_timetable(start: date, end: date) -> list[dict[str, Any]]:
+    return get_timetable_data(start, end)["lessons"]

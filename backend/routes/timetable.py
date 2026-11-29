@@ -6,7 +6,7 @@ from starlette.concurrency import run_in_threadpool
 from backend.services.webuntis_service import (
     WebUntisNotConfigured,
     WebUntisUnavailable,
-    get_timetable,
+    get_timetable_data,
 )
 
 router = APIRouter()
@@ -23,7 +23,7 @@ async def read_timetable(
         raise HTTPException(status_code=422, detail="Es kann höchstens eine Woche geladen werden.")
 
     try:
-        lessons = await run_in_threadpool(get_timetable, start, end)
+        timetable = await run_in_threadpool(get_timetable_data, start, end)
     except WebUntisNotConfigured as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except WebUntisUnavailable as exc:
@@ -32,4 +32,4 @@ async def read_timetable(
             detail="WebUntis ist momentan nicht erreichbar. Bitte Server und Zugangsdaten prüfen.",
         ) from exc
 
-    return {"source": "WebUntis", "lessons": lessons}
+    return {"source": "WebUntis", **timetable}
