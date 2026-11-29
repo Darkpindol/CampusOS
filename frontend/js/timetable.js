@@ -4,6 +4,22 @@ const weekdayNames = new Intl.DateTimeFormat("de-AT", { weekday: "short" });
 const dateFormatter = new Intl.DateTimeFormat("de-AT", { day: "2-digit", month: "2-digit" });
 const fullDateFormatter = new Intl.DateTimeFormat("de-AT", { day: "2-digit", month: "long", year: "numeric" });
 const timeFormatter = new Intl.DateTimeFormat("de-AT", { hour: "2-digit", minute: "2-digit" });
+const subjectHueByName = new Map([
+  ["am", 24],
+  ["bwm", 46],
+  ["cabs_1", 68],
+  ["cabs_4a", 90],
+  ["d", 112],
+  ["dbi1", 134],
+  ["dsai_1", 156],
+  ["e1y", 178],
+  ["nscs_1", 200],
+  ["pos1", 222],
+  ["pre", 244],
+  ["rk", 266],
+  ["wir3", 288],
+  ["wmc_1", 310]
+]);
 
 const elements = {
   previous: document.querySelector("#previous-week"),
@@ -81,6 +97,27 @@ function minutesSinceMidnight(date) {
 
 function normalizedLessonValue(value) {
   return typeof value === "string" ? value.trim().toLocaleLowerCase("de-AT") : "";
+}
+
+function subjectColorHue(subject) {
+  const normalizedSubject = normalizedLessonValue(subject);
+  if (subjectHueByName.has(normalizedSubject)) {
+    return subjectHueByName.get(normalizedSubject);
+  }
+
+  let hash = 2166136261;
+
+  for (let index = 0; index < normalizedSubject.length; index += 1) {
+    hash ^= normalizedSubject.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 0x7feb352d);
+  hash ^= hash >>> 15;
+  hash = Math.imul(hash, 0x846ca68b);
+  hash ^= hash >>> 16;
+  return 24 + ((hash >>> 0) / 4294967296) * 290;
 }
 
 function canMergeDoubleLesson(previous, next, breakMinutes) {
@@ -276,13 +313,18 @@ function renderCalendar(lessons, schoolTimeMarkers) {
     const lesson = entry.lesson;
     const startOffset = minutesSinceMidnight(entry.start) - firstMinute;
     const duration = minutesSinceMidnight(entry.end) - minutesSinceMidnight(entry.start);
-    const cardClass = entry.periodCount > 1
-      ? "lesson-card lesson-card--double"
-      : "lesson-card";
-    const card = makeElement("article", cardClass);
+    const cardClasses = ["lesson-card"];
+    if (entry.periodCount > 1) {
+      cardClasses.push("lesson-card--double");
+    }
+    if (duration < 50) {
+      cardClasses.push("lesson-card--short");
+    }
+    const card = makeElement("article", cardClasses.join(" "));
     const subject = typeof lesson.subject === "string" && lesson.subject.trim()
       ? lesson.subject.trim()
       : "Unterricht";
+    card.style.setProperty("--subject-hue", subjectColorHue(subject).toFixed(2));
     const startText = timeFormatter.format(entry.start);
     const endText = timeFormatter.format(entry.end);
 
