@@ -59,6 +59,48 @@ def _iso(value: Any) -> str:
     return value.isoformat(timespec="minutes")
 
 
+def _combine_names(first: str, second: str) -> str:
+    names: list[str] = []
+    seen: set[str] = set()
+    for value in (first, second):
+        for name in value.split(","):
+            clean_name = name.strip()
+            normalized = clean_name.casefold()
+            if clean_name and normalized not in seen:
+                names.append(clean_name)
+                seen.add(normalized)
+    return ", ".join(names)
+
+
+def _merge_duplicate_periods(lessons: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    merged: list[dict[str, Any]] = []
+    by_period: dict[tuple[str, str, str, str, str], dict[str, Any]] = {}
+
+    for lesson in lessons:
+        subject = lesson["subject"].strip()
+        if not subject:
+            merged.append(lesson)
+            continue
+
+        key = (
+            lesson["start"],
+            lesson["end"],
+            subject.casefold(),
+            lesson["status"],
+            lesson["note"].strip().casefold(),
+        )
+        existing = by_period.get(key)
+        if existing is None:
+            by_period[key] = lesson
+            merged.append(lesson)
+            continue
+
+        existing["room"] = _combine_names(existing["room"], lesson["room"])
+        existing["teacher"] = _combine_names(existing["teacher"], lesson["teacher"])
+
+    return merged
+
+
 def get_timetable_data(start: date, end: date) -> dict[str, Any]:
     config = _configured_values()
 
@@ -127,7 +169,10 @@ def get_timetable_data(start: date, end: date) -> dict[str, Any]:
                         "note": str(substitution).strip() if substitution else "",
                     }
                 )
-            return {"lessons": lessons, "time_markers": sorted(time_markers)}
+            return {
+                "lessons": _merge_duplicate_periods(lessons),
+                "time_markers": sorted(time_markers),
+            }
     except WebUntisNotConfigured:
         raise
     except Exception as exc:

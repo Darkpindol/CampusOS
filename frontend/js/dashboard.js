@@ -20,6 +20,7 @@ let activeController = null;
 let requestNumber = 0;
 let nextLesson = null;
 let lastLoadedAt = 0;
+let lastLoadStartedAt = 0;
 let lastLoadedDate = "";
 let timetableEntries = [];
 
@@ -235,6 +236,7 @@ async function loadDashboard() {
   activeController = new AbortController();
   const controller = activeController;
   const thisRequest = ++requestNumber;
+  lastLoadStartedAt = Date.now();
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const end = addDays(today, 6);
@@ -247,78 +249,114 @@ async function loadDashboard() {
   elements.date.dateTime = dateKey(today);
   elements.date.textContent = dateFormatter.format(today);
   elements.refresh.disabled = true;
-  setStatus("CampusOS wird aktualisiert …", "loading");
-
-  const results = await Promise.allSettled([
-    getTimetable(today, end, controller.signal),
-    getSubjects(controller.signal)
-  ]);
-  if (thisRequest !== requestNumber) {
-    return;
-  }
-
+  setStatus("Stundenplan wird geladen …", "loading");
   const errors = [];
-  const timetableResult = results[0];
-  let entries = [];
-  if (timetableResult.status === "fulfilled") {
-    entries = timetableResult.value.lessons.map(parseLesson).filter(Boolean);
-    timetableEntries = entries;
-    renderNextLesson(entries);
-    renderToday(entries, today);
-    renderNotices(entries);
-  } else if (timetableResult.reason?.name !== "AbortError") {
-    errors.push("Stundenplan");
-    elements.nextContent.replaceChildren(makeElement("p", "dashboard-next-empty", timetableResult.reason.message));
-    elements.todayLessons.replaceChildren(makeElement("p", "dashboard-next-empty", "Der heutige Stundenplan ist gerade nicht verfügbar."));
-    elements.notices.replaceChildren(makeElement("p", "dashboard-notice-empty", "Änderungen konnten nicht geladen werden."));
-  }
+  let timetableFinished = false;
+  let timetableAvailable = false;
+  let academicsFinished = false;
 
-  const subjectsResult = results[1];
-  if (subjectsResult.status === "fulfilled") {
-    const subjectPayload = subjectsResult.value;
-    if (subjectPayload.grade_store_available === true) {
-      try {
-        const grades = await getGrades(controller.signal);
-        if (thisRequest !== requestNumber) {
-          return;
-        }
-        renderAcademicSummary(subjectPayload, grades);
-      } catch (error) {
-        if (error.name === "AbortError" || thisRequest !== requestNumber) {
-          return;
-        }
-        errors.push("Noten");
-        renderAcademicUnavailable("Noten konnten gerade nicht aus SQLite geladen werden.");
-      }
-    } else {
-      errors.push("Notenspeicher");
-      elements.subjectCount.textContent = String(subjectPayload.subjects.length);
-      elements.gradeCount.textContent = "—";
-      elements.gradeAverage.textContent = "—";
-      elements.academicStatus.textContent = subjectPayload.grade_store_message || "Der lokale Notenspeicher ist nicht verfügbar.";
-      elements.academicStatus.dataset.state = "error";
+  function updateLoadStatus() {
+    if (thisRequest !== requestNumber) {
+      return;
     }
-  } else if (subjectsResult.reason?.name !== "AbortError") {
-    errors.push("Fächer und Noten");
-    renderAcademicUnavailable("Fächer und Noten sind gerade nicht verfügbar.");
+    if (!timetableFinished) {
+      setStatus("Stundenplan wird aus WebUntis geladen …", "loading");
+      return;
+    }
+    if (!academicsFinished) {
+      setStatus(
+        timetableAvailable
+          ? "Stundenplan live aus WebUntis · Fächer und Noten werden geladen …"
+          : "Stundenplan nicht verfügbar · Fächer und Noten werden geladen …",
+        timetableAvailable ? "loading" : "error"
+      );
+      return;
+    }
+    lastLoadedAt = Date.now();
+    lastLoadedDate = dateKey(new Date());
+    const additionalErrors = errors.filter((item) => item !== "Stundenplan");
+    let message = "Live-Daten aus WebUntis · aktualisiert um " + timeFormatter.format(new Date());
+    if (timetableAvailable && additionalErrors.length) {
+      message = "Stundenplan live aus WebUntis · " + additionalErrors.join(" und ") + " nicht verfügbar.";
+    } else if (!timetableAvailable) {
+      message = additionalErrors.length
+        ? "Stundenplan nicht verfügbar · " + additionalErrors.join(" und ") + " nicht verfügbar."
+        : "Stundenplan nicht verfügbar.";
+    }
+    setStatus(message, errors.length && !timetableAvailable ? "error" : "connected");
   }
 
-  if (thisRequest !== requestNumber) {
-    return;
-  }
-  lastLoadedAt = Date.now();
-  lastLoadedDate = dateKey(new Date());
-  elements.refresh.disabled = false;
-  if (errors.length) {
-    const state = timetableResult.status === "fulfilled" ? "connected" : "error";
-    setStatus(
-      timetableResult.status === "fulfilled"
-        ? "Stundenplan live aus WebUntis · " + errors.join(" und ") + " nicht verfügbar."
-        : "Daten konnten nicht vollständig geladen werden.",
-      state
-    );
-  } else {
-    setStatus("Live-Daten aus WebUntis · aktualisiert um " + timeFormatter.format(new Date()), "connected");
+  const timetableRequest = getTimetable(today, end, controller.signal)
+    .then(function (result) {
+      if (thisRequest !== requestNumber) {
+        return;
+      }
+      const entries = result.lessons.map(parseLesson).filter(Boolean);
+      timetableEntries = entries;
+      timetableAvailable = true;
+      renderNextLesson(entries);
+      renderToday(entries, today);
+      renderNotices(entries);
+    })
+    .catch(function (error) {
+      if (error.name === "AbortError" || thisRequest !== requestNumber) {
+        return;
+      }
+      errors.push("Stundenplan");
+      elements.nextContent.replaceChildren(makeElement("p", "dashboard-next-empty", error.message));
+      elements.todayLessons.replaceChildren(makeElement("p", "dashboard-next-empty", "Der heutige Stundenplan ist gerade nicht verfügbar."));
+      elements.notices.replaceChildren(makeElement("p", "dashboard-notice-empty", "Änderungen konnten nicht geladen werden."));
+    })
+    .finally(function () {
+      if (thisRequest !== requestNumber) {
+        return;
+      }
+      timetableFinished = true;
+      elements.refresh.disabled = false;
+      updateLoadStatus();
+    });
+
+  const academicRequest = getSubjects(controller.signal)
+    .then(async function (subjectPayload) {
+      if (thisRequest !== requestNumber) {
+        return;
+      }
+      if (subjectPayload.grade_store_available === true) {
+        const grades = await getGrades(controller.signal);
+        if (thisRequest === requestNumber) {
+          renderAcademicSummary(subjectPayload, grades);
+        }
+      } else {
+        errors.push("Notenspeicher");
+        elements.subjectCount.textContent = String(subjectPayload.subjects.length);
+        elements.gradeCount.textContent = "—";
+        elements.gradeAverage.textContent = "—";
+        elements.academicStatus.textContent = subjectPayload.grade_store_message || "Der lokale Notenspeicher ist nicht verfügbar.";
+        elements.academicStatus.dataset.state = "error";
+      }
+    })
+    .catch(function (error) {
+      if (error.name === "AbortError" || thisRequest !== requestNumber) {
+        return;
+      }
+      errors.push(error.message.includes("SQLite") ? "Noten" : "Fächer und Noten");
+      renderAcademicUnavailable(
+        error.message.includes("SQLite")
+          ? "Noten konnten gerade nicht aus SQLite geladen werden."
+          : "Fächer und Noten sind gerade nicht verfügbar."
+      );
+    })
+    .finally(function () {
+      if (thisRequest !== requestNumber) {
+        return;
+      }
+      academicsFinished = true;
+      updateLoadStatus();
+    });
+
+  await Promise.all([timetableRequest, academicRequest]);
+  if (thisRequest === requestNumber) {
+    elements.refresh.disabled = false;
   }
 }
 
@@ -326,7 +364,7 @@ elements.refresh.addEventListener("click", loadDashboard);
 window.addEventListener("campusos:view-change", function (event) {
   if (event.detail.view === "dashboard") {
     updateCountdown();
-    if (Date.now() - lastLoadedAt > 120000) {
+    if (Date.now() - lastLoadedAt > 120000 && Date.now() - lastLoadStartedAt > 120000) {
       loadDashboard();
     }
   }
