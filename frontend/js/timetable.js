@@ -23,6 +23,7 @@ const elements = {
 let weekStart = mondayOf(new Date());
 let activeController = null;
 let requestNumber = 0;
+let nowMarkerState = null;
 
 function mondayOf(value) {
   const date = new Date(value);
@@ -62,6 +63,7 @@ function clearCalendar() {
   elements.calendarShell.hidden = true;
   elements.empty.hidden = true;
   elements.error.hidden = true;
+  nowMarkerState = null;
 }
 
 function makeElement(tag, className, text) {
@@ -77,6 +79,55 @@ function makeElement(tag, className, text) {
 
 function minutesSinceMidnight(date) {
   return date.getHours() * 60 + date.getMinutes();
+}
+
+function updateNowMarker() {
+  if (!nowMarkerState) {
+    return;
+  }
+
+  const now = new Date();
+  const todayKey = dateKey(now);
+  elements.calendarGrid.querySelectorAll(".calendar-day-header, .calendar-day-track").forEach(function (dayCell) {
+    const isHeader = dayCell.classList.contains("calendar-day-header");
+    const isToday = dayCell.dataset.date === todayKey;
+    dayCell.classList.toggle(isHeader ? "calendar-day-header--today" : "calendar-day-track--today", isToday);
+    if (isHeader) {
+      if (isToday) {
+        dayCell.setAttribute("aria-current", "date");
+      } else {
+        dayCell.removeAttribute("aria-current");
+      }
+    }
+  });
+
+  const oldLine = nowMarkerState.todayTrack?.querySelector(".calendar-now-line");
+  if (oldLine) {
+    oldLine.remove();
+  }
+  const oldLabel = nowMarkerState.timeAxis.querySelector(".calendar-now-label");
+  if (oldLabel) {
+    oldLabel.remove();
+  }
+
+  const todayTrack = nowMarkerState.tracks.get(todayKey);
+  const nowMinute = minutesSinceMidnight(now);
+  if (!todayTrack || nowMinute < nowMarkerState.firstMinute || nowMinute > nowMarkerState.lastMinute) {
+    nowMarkerState.todayTrack = null;
+    return;
+  }
+
+  const top = (nowMinute - nowMarkerState.firstMinute) * nowMarkerState.pixelsPerMinute;
+  const line = makeElement("span", "calendar-now-line");
+  line.setAttribute("aria-label", "Jetzt, " + timeFormatter.format(now));
+  line.style.top = top + "px";
+  todayTrack.appendChild(line);
+
+  const label = makeElement("span", "calendar-now-label", "Jetzt");
+  label.title = timeFormatter.format(now);
+  label.style.top = top + "px";
+  nowMarkerState.timeAxis.appendChild(label);
+  nowMarkerState.todayTrack = todayTrack;
 }
 
 function normalizedLessonValue(value) {
@@ -218,6 +269,7 @@ function renderCalendar(lessons, schoolTimeMarkers) {
   grid.appendChild(makeElement("div", "calendar-corner"));
   visibleDates.forEach(function (date) {
     const header = makeElement("div", "calendar-day-header");
+    header.dataset.date = dateKey(date);
     header.appendChild(makeElement("span", "calendar-day-name", weekdayNames.format(date)));
     header.appendChild(makeElement("span", "calendar-day-date", dateFormatter.format(date)));
     grid.appendChild(header);
@@ -256,6 +308,7 @@ function renderCalendar(lessons, schoolTimeMarkers) {
   const tracks = new Map();
   visibleDates.forEach(function (date) {
     const track = makeElement("div", "calendar-day-track");
+    track.dataset.date = dateKey(date);
     track.style.height = trackHeight + "px";
     orderedTimeMarkers.forEach(function (minute) {
       const marker = makeElement("span", "calendar-time-mark");
@@ -322,7 +375,16 @@ function renderCalendar(lessons, schoolTimeMarkers) {
     track.appendChild(card);
   });
 
+  nowMarkerState = {
+    firstMinute,
+    lastMinute,
+    pixelsPerMinute,
+    timeAxis,
+    tracks,
+    todayTrack: null
+  };
   elements.calendarShell.hidden = false;
+  updateNowMarker();
 }
 
 async function loadWeek() {
@@ -379,5 +441,6 @@ elements.current.addEventListener("click", function () {
   loadWeek();
 });
 elements.refresh.addEventListener("click", loadWeek);
+window.setInterval(updateNowMarker, 60000);
 
 loadWeek();

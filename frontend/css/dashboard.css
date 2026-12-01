@@ -14,7 +14,7 @@
   background: linear-gradient(145deg, #121212, #0d0d0d);
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.18);
 }
-.dashboard-next-card { border-color: #353535; }
+.dashboard-next-card { display: flex; flex-direction: column; border-color: #353535; }
 .dashboard-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .dashboard-card-heading .eyebrow { margin-bottom: 6px; color: var(--accent); }
 .dashboard-card-heading h2 { margin-bottom: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.025em; }
@@ -31,11 +31,11 @@
   font-size: 18px;
 }
 .dashboard-card-icon--muted { color: var(--muted); }
-.dashboard-next-content { min-height: 112px; }
-.dashboard-next-lesson { padding: 13px 14px; border: 1px solid hsl(var(--subject-hue) 44% 29%); border-left: 3px solid hsl(var(--subject-hue) 82% 66%); border-radius: 11px; background: linear-gradient(145deg, hsl(var(--subject-hue) 34% 16%), #111); }
+.dashboard-next-content { display: flex; min-height: 112px; flex: 1; }
+.dashboard-next-lesson { display: flex; flex: 1; flex-direction: column; padding: 13px 14px; border: 1px solid hsl(var(--subject-hue) 44% 29%); border-left: 3px solid hsl(var(--subject-hue) 82% 66%); border-radius: 11px; background: linear-gradient(145deg, hsl(var(--subject-hue) 34% 16%), #111); }
 .dashboard-next-subject { display: block; overflow: hidden; color: var(--ink); font-size: 19px; font-weight: 760; text-overflow: ellipsis; white-space: nowrap; }
 .dashboard-next-meta { margin: 6px 0 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
-.dashboard-countdown { display: inline-flex; margin-top: 11px; padding: 5px 8px; border: 1px solid #3b3b3b; border-radius: 999px; background: #191919; color: #e5d8ff; font-size: 10px; font-weight: 700; }
+.dashboard-countdown { display: inline-flex; align-self: flex-start; margin-top: auto; padding: 5px 8px; border: 1px solid #3b3b3b; border-radius: 999px; background: #191919; color: #e5d8ff; font-size: 10px; font-weight: 700; }
 .dashboard-countdown[data-state="current"] { border-color: #385b4c; background: #14241c; color: #a3e2c2; }
 .dashboard-next-empty, .dashboard-loading { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .dashboard-card-link, .dashboard-text-link { color: var(--accent); font-size: 11px; font-weight: 650; text-decoration: none; }

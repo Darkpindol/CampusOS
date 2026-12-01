@@ -48,8 +48,9 @@ def connect() -> Iterator[sqlite3.Connection]:
 
 
 def initialize_schema(connection: sqlite3.Connection) -> None:
-    migration_path = Path(__file__).parent / "migrations" / "001_subjects_and_grades.sql"
-    migration = migration_path.read_text(encoding="utf-8")
-    for statement in migration.split(";"):
-        if statement.strip():
-            connection.execute(statement)
+    migrations_dir = Path(__file__).parent / "migrations"
+    for migration_path in sorted(migrations_dir.glob("*.sql")):
+        migration = migration_path.read_text(encoding="utf-8")
+        for statement in migration.split(";"):
+            if statement.strip():
+                connection.execute(statement)

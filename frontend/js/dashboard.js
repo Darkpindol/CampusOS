@@ -1,4 +1,4 @@
-import { getGrades, getSubjects, getTimetable } from "./api.js";
+import { getGrades, getSubjects, getTimetable, getUpcomingTasks } from "./api.js";
 import { subjectColorHue } from "./subject-color.js";
 
 const elements = {
@@ -11,7 +11,8 @@ const elements = {
   gradeCount: document.querySelector("#dashboard-grade-count"),
   gradeAverage: document.querySelector("#dashboard-grade-average"),
   academicStatus: document.querySelector("#dashboard-academic-status"),
-  notices: document.querySelector("#dashboard-notices")
+  notices: document.querySelector("#dashboard-notices"),
+  taskPreview: document.querySelector("#dashboard-task-preview")
 };
 
 const timeFormatter = new Intl.DateTimeFormat("de-AT", { hour: "2-digit", minute: "2-digit" });
@@ -23,6 +24,7 @@ let lastLoadedAt = 0;
 let lastLoadStartedAt = 0;
 let lastLoadedDate = "";
 let timetableEntries = [];
+let taskPreviewRequest = 0;
 
 function addDays(date, days) {
   const result = new Date(date);
@@ -205,6 +207,69 @@ function renderNotices(entries) {
   });
 }
 
+function taskDueLabel(value, today) {
+  const due = new Date(value + "T00:00:00");
+  const dueDay = new Date(due);
+  dueDay.setHours(0, 0, 0, 0);
+  const todayDay = new Date(today);
+  todayDay.setHours(0, 0, 0, 0);
+  const days = Math.round((dueDay - todayDay) / 86400000);
+  if (days < 0) {
+    const overdue = Math.abs(days);
+    return overdue === 1 ? "Seit gestern überfällig" : "Seit " + overdue + " Tagen überfällig";
+  }
+  if (days === 0) return "Heute";
+  if (days === 1) return "Morgen";
+  return "In " + days + " Tagen";
+}
+
+function renderTaskPreview(tasks) {
+  const today = new Date();
+  const typeLabels = { test: "Test", exam: "Schularbeit", homework: "Hausübung", submission: "Abgabe" };
+  elements.taskPreview.replaceChildren();
+  if (!tasks.length) {
+    const empty = makeElement("div", "dashboard-task-empty");
+    empty.appendChild(makeElement("p", "", "Keine offenen Aufgaben eingetragen."));
+    const link = makeElement("a", "dashboard-task-add", "Aufgabe eintragen →");
+    link.href = "#aufgaben-lernen";
+    empty.appendChild(link);
+    elements.taskPreview.appendChild(empty);
+    return;
+  }
+
+  tasks.slice(0, 3).forEach((task) => {
+    const row = makeElement("a", "dashboard-task-row");
+    row.href = "#aufgaben-lernen";
+    const main = makeElement("span", "dashboard-task-row__main");
+    main.appendChild(makeElement("strong", "dashboard-task-row__title", task.title));
+    const subject = task.subject_name || "Fach nicht verfügbar";
+    main.appendChild(makeElement(
+      "span",
+      "dashboard-task-row__meta",
+      taskDueLabel(task.due_date, today) + " · " + (typeLabels[task.task_type] || "Aufgabe") + " in " + subject
+    ));
+    row.appendChild(main);
+    row.appendChild(makeElement("span", "dashboard-task-row__arrow", "→"));
+    elements.taskPreview.appendChild(row);
+  });
+}
+
+async function loadTaskPreview(expectedDashboardRequest = requestNumber, signal) {
+  const thisPreviewRequest = ++taskPreviewRequest;
+  try {
+    const tasks = await getUpcomingTasks(3, signal);
+    if (expectedDashboardRequest === requestNumber && thisPreviewRequest === taskPreviewRequest) {
+      renderTaskPreview(tasks);
+    }
+  } catch (error) {
+    if (error.name === "AbortError" || expectedDashboardRequest !== requestNumber || thisPreviewRequest !== taskPreviewRequest) return;
+    elements.taskPreview.replaceChildren(makeElement("p", "dashboard-task-error", "Anstehende Aufgaben konnten gerade nicht geladen werden."));
+    const link = makeElement("a", "dashboard-task-add", "Aufgaben öffnen →");
+    link.href = "#aufgaben-lernen";
+    elements.taskPreview.appendChild(link);
+  }
+}
+
 function renderAcademicSummary(subjectResult, grades) {
   const subjects = subjectResult.subjects;
   elements.subjectCount.textContent = String(subjects.length);
@@ -246,6 +311,7 @@ async function loadDashboard() {
   elements.nextContent.replaceChildren(makeElement("p", "dashboard-loading", "Stundenplan wird geladen …"));
   elements.todayLessons.replaceChildren(makeElement("p", "dashboard-loading", "Unterricht wird geladen …"));
   elements.notices.replaceChildren(makeElement("p", "dashboard-loading", "Hinweise werden geladen …"));
+  elements.taskPreview.replaceChildren(makeElement("p", "dashboard-loading", "Aufgaben werden geladen …"));
   elements.date.dateTime = dateKey(today);
   elements.date.textContent = dateFormatter.format(today);
   elements.refresh.disabled = true;
@@ -354,13 +420,18 @@ async function loadDashboard() {
       updateLoadStatus();
     });
 
-  await Promise.all([timetableRequest, academicRequest]);
+  const taskRequest = loadTaskPreview(thisRequest, controller.signal);
+
+  await Promise.all([timetableRequest, academicRequest, taskRequest]);
   if (thisRequest === requestNumber) {
     elements.refresh.disabled = false;
   }
 }
 
 elements.refresh.addEventListener("click", loadDashboard);
+window.addEventListener("campusos:tasks-updated", function () {
+  loadTaskPreview();
+});
 window.addEventListener("campusos:view-change", function (event) {
   if (event.detail.view === "dashboard") {
     updateCountdown();

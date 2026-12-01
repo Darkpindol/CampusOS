@@ -8,6 +8,12 @@ function selectedView() {
   if (window.location.hash === "#noten-faecher") {
     return "subjects";
   }
+  if (window.location.hash === "#bewerbungen") {
+    return "applications";
+  }
+  if (window.location.hash === "#aufgaben-lernen") {
+    return "tasks";
+  }
   return "dashboard";
 }
 
@@ -16,7 +22,9 @@ function renderNavigation() {
   const titles = {
     dashboard: "CampusOS · Dashboard",
     timetable: "CampusOS · Stundenplan",
-    subjects: "CampusOS · Noten & Fächer"
+    subjects: "CampusOS · Noten & Fächer",
+    applications: "CampusOS · Bewerbungen",
+    tasks: "CampusOS · Aufgaben & Lernen"
   };
   document.title = titles[activeView];
   views.forEach(function (view) {

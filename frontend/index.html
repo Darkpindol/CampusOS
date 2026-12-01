@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="./css/dashboard.css">
   <link rel="stylesheet" href="./css/timetable.css">
   <link rel="stylesheet" href="./css/subjects.css">
+  <link rel="stylesheet" href="./css/applications.css">
+  <link rel="stylesheet" href="./css/tasks.css">
 </head>
 <body>
   <div class="app-shell">
@@ -30,8 +32,8 @@
           <span class="nav-icon" aria-hidden="true">▦</span>
           <span class="nav-text">Stundenplan</span>
         </a>
-        <div class="nav-item nav-item--future" aria-disabled="true"><span class="nav-icon" aria-hidden="true">✓</span><span class="nav-text">Aufgaben &amp; Lernen</span></div>
-        <div class="nav-item nav-item--future" aria-disabled="true"><span class="nav-icon" aria-hidden="true">↗</span><span class="nav-text">Bewerbungen</span></div>
+        <a class="nav-item" href="#aufgaben-lernen" data-nav-view="tasks"><span class="nav-icon" aria-hidden="true">✓</span><span class="nav-text">Aufgaben &amp; Lernen</span></a>
+        <a class="nav-item" href="#bewerbungen" data-nav-view="applications"><span class="nav-icon" aria-hidden="true">↗</span><span class="nav-text">Bewerbungen</span></a>
         <div class="nav-item nav-item--future" aria-disabled="true"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-text">Dokumente</span></div>
         <a class="nav-item" href="#noten-faecher" data-nav-view="subjects"><span class="nav-icon" aria-hidden="true">◉</span><span class="nav-text">Noten &amp; Fächer</span></a>
         <p class="nav-label nav-label--settings">Workspace</p>
@@ -120,12 +122,10 @@
                 <p class="eyebrow">Planung</p>
                 <h2 id="dashboard-tasks-title">Aufgaben &amp; Deadlines</h2>
               </div>
-              <span class="dashboard-card-icon dashboard-card-icon--muted" aria-hidden="true">✓</span>
+              <a class="dashboard-text-link" href="#aufgaben-lernen">Alle ansehen <span aria-hidden="true">→</span></a>
             </div>
-            <div class="dashboard-empty-content">
-              <span class="dashboard-empty-symbol" aria-hidden="true">＋</span>
-              <p>Das Aufgabenmodul ist noch nicht aktiv.</p>
-              <span>Hier erscheinen später deine Abgaben und Lernziele.</span>
+            <div class="dashboard-task-preview" id="dashboard-task-preview" aria-live="polite">
+              <p class="dashboard-loading">Aufgaben werden geladen …</p>
             </div>
           </section>
 
@@ -265,11 +265,205 @@
           </section>
         </div>
       </section>
+      <section class="app-view applications-view" id="bewerbungen" data-app-view="applications" hidden>
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">CampusOS <span aria-hidden="true">/</span> BEWERBUNGEN</p>
+            <h1>Bewerbungen</h1>
+            <p class="page-subtitle">Verwalte deine Bewerbungen und deren Status.</p>
+          </div>
+        </header>
+
+        <section class="timetable-panel applications-panel" aria-labelledby="applications-title">
+          <div class="applications-panel__heading">
+            <div>
+              <p class="eyebrow">Persönliche Verwaltung</p>
+              <h2 id="applications-title">Deine Bewerbungen</h2>
+            </div>
+            <span class="applications-count" id="applications-count">0 Einträge</span>
+          </div>
+
+          <form class="application-form" id="application-form">
+            <div class="application-form__heading">
+              <h3 id="application-form-title">Neue Bewerbung</h3>
+              <p class="application-message" id="application-message" role="status" aria-live="polite"></p>
+            </div>
+            <div class="application-form__grid">
+              <label class="application-field" for="application-company">
+                <span>Unternehmen / Institution</span>
+                <input id="application-company" name="company" type="text" list="application-companies" maxlength="160" autocomplete="organization" placeholder="Firma auswählen oder eingeben" required>
+                <datalist id="application-companies"></datalist>
+              </label>
+              <label class="application-field" for="application-position">
+                <span>Position / Studiengang</span>
+                <input id="application-position" name="position" type="text" maxlength="160" placeholder="z. B. IT-Support" required>
+              </label>
+              <label class="application-field" for="application-date">
+                <span>Bewerbungsdatum</span>
+                <input id="application-date" name="application_date" type="date" required>
+              </label>
+              <label class="application-field" for="application-status">
+                <span>Status</span>
+                <select id="application-status" name="status" required></select>
+              </label>
+            </div>
+
+            <details class="application-advanced">
+              <summary>Weitere Angaben <span>Kontakt, Ausschreibung, nächster Schritt und Notizen</span></summary>
+              <div class="application-form__grid application-form__grid--advanced">
+                <label class="application-field" for="application-contact">
+                  <span>Kontakt</span>
+                  <input id="application-contact" name="contact" type="text" maxlength="160" placeholder="Name oder E-Mail-Adresse">
+                </label>
+                <label class="application-field" for="application-url">
+                  <span>Link zur Ausschreibung</span>
+                  <input id="application-url" name="posting_url" type="url" maxlength="2000" placeholder="https://…">
+                </label>
+                <label class="application-field" for="application-next-action">
+                  <span>Nächste Aktion</span>
+                  <input id="application-next-action" name="next_action" type="text" maxlength="240" placeholder="z. B. telefonisch nachfragen">
+                </label>
+                <label class="application-field" for="application-next-date">
+                  <span>Datum der nächsten Aktion</span>
+                  <input id="application-next-date" name="next_action_date" type="date">
+                </label>
+                <label class="application-field application-field--wide" for="application-notes">
+                  <span>Notizen</span>
+                  <textarea id="application-notes" name="notes" rows="3" maxlength="4000" placeholder="Zusätzliche Informationen"></textarea>
+                </label>
+              </div>
+            </details>
+
+            <div class="application-form__actions">
+              <button class="application-cancel" id="application-cancel" type="button" hidden>Abbrechen</button>
+              <button class="application-submit" id="application-submit" type="submit">＋ Bewerbung speichern</button>
+            </div>
+          </form>
+
+          <section class="application-list-section" aria-labelledby="application-list-title">
+            <div class="application-list-heading">
+              <h3 id="application-list-title">Gespeicherte Bewerbungen</h3>
+              <div class="application-list-controls">
+                <label class="visually-hidden" for="application-search">Bewerbungen suchen</label>
+                <input id="application-search" type="search" placeholder="Suchen …">
+                <label class="visually-hidden" for="application-filter">Nach Status filtern</label>
+                <select id="application-filter"></select>
+              </div>
+            </div>
+            <div class="application-list" id="application-list" aria-live="polite"></div>
+            <div class="applications-empty" id="applications-empty" hidden>
+              <h3>Noch keine Bewerbungen gespeichert</h3>
+              <p>Gespeicherte Bewerbungen erscheinen hier.</p>
+            </div>
+          </section>
+        </section>
+      </section>
+
+      <section class="app-view tasks-view" id="aufgaben-lernen" data-app-view="tasks" hidden>
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">CampusOS <span aria-hidden="true">/</span> PLANUNG</p>
+            <h1>Aufgaben &amp; Lernen</h1>
+            <p class="page-subtitle">Prüfungen, Hausübungen und Lernstoff nach Fach und Datum im Blick.</p>
+          </div>
+          <button class="refresh-button" id="refresh-tasks" type="button">
+            <span aria-hidden="true">↻</span><span>Aktualisieren</span>
+          </button>
+        </header>
+
+        <section class="timetable-panel tasks-panel" aria-labelledby="tasks-title">
+          <div class="tasks-panel__heading">
+            <div>
+              <p class="eyebrow">Deine Planung</p>
+              <h2 id="tasks-title">Aufgaben &amp; Lernziele</h2>
+            </div>
+            <span class="tasks-count" id="tasks-count">0 Einträge</span>
+          </div>
+          <p class="tasks-connection-status" id="tasks-connection-status" role="status" aria-live="polite">Aufgaben und WebUntis-Fächer werden geladen …</p>
+
+          <form class="task-form" id="task-form">
+            <div class="task-form__heading">
+              <h3 id="task-form-title">Neue Aufgabe eintragen</h3>
+              <p class="task-message" id="task-message" role="status" aria-live="polite"></p>
+            </div>
+            <div class="task-form__grid">
+              <label class="task-field task-field--wide" for="task-title">
+                <span>Titel</span>
+                <input id="task-title" name="title" type="text" maxlength="180" placeholder="Titel der Aufgabe oder Prüfung" required>
+              </label>
+              <label class="task-field" for="task-type">
+                <span>Typ</span>
+                <select id="task-type" name="task_type" required></select>
+              </label>
+              <label class="task-field" for="task-subject">
+                <span>Fach aus WebUntis</span>
+                <select id="task-subject" name="subject_id" required>
+                  <option value="">Fach auswählen</option>
+                </select>
+              </label>
+              <label class="task-field" for="task-date">
+                <span>Prüfungs- oder Abgabedatum</span>
+                <input id="task-date" name="due_date" type="date" required>
+              </label>
+              <label class="task-field" for="task-status">
+                <span>Status</span>
+                <select id="task-status" name="status" required></select>
+              </label>
+              <label class="task-field task-field--wide" for="task-study-content">
+                <span>Stoff</span>
+                <textarea id="task-study-content" name="study_content" rows="2" maxlength="1600" placeholder="Kapitel, Themen oder Seiten"></textarea>
+              </label>
+            </div>
+
+            <details class="task-advanced">
+              <summary>Weitere Angaben <span>Beschreibung und Lernmaterial</span></summary>
+              <div class="task-form__grid task-form__grid--advanced">
+                <label class="task-field task-field--wide" for="task-description">
+                  <span>Beschreibung</span>
+                  <textarea id="task-description" name="description" rows="3" maxlength="4000" placeholder="Zusätzliche Hinweise"></textarea>
+                </label>
+                <label class="task-field task-field--wide" for="task-materials-url">
+                  <span>Link zu Lernmaterial</span>
+                  <input id="task-materials-url" name="materials_url" type="url" maxlength="2000" placeholder="https://…">
+                </label>
+              </div>
+            </details>
+
+            <div class="task-form__actions">
+              <button class="task-cancel" id="task-cancel" type="button" hidden>Abbrechen</button>
+              <button class="task-submit" id="task-submit" type="submit" disabled>＋ Aufgabe speichern</button>
+            </div>
+          </form>
+
+          <section class="task-list-section" aria-labelledby="task-list-title">
+            <div class="task-list-heading">
+              <h3 id="task-list-title">Gespeicherte Aufgaben</h3>
+              <div class="task-list-controls">
+                <label class="visually-hidden" for="task-search">Aufgaben suchen</label>
+                <input id="task-search" type="search" placeholder="Titel oder Stoff suchen …">
+                <label class="visually-hidden" for="task-filter-subject">Nach Fach filtern</label>
+                <select id="task-filter-subject"><option value="">Alle Fächer</option></select>
+                <label class="visually-hidden" for="task-filter-type">Nach Typ filtern</label>
+                <select id="task-filter-type"></select>
+                <label class="visually-hidden" for="task-filter-status">Nach Status filtern</label>
+                <select id="task-filter-status"></select>
+              </div>
+            </div>
+            <div class="task-list" id="task-list" aria-live="polite"></div>
+            <div class="tasks-empty" id="tasks-empty" hidden>
+              <h3>Noch keine Aufgaben gespeichert</h3>
+              <p>Deine Prüfungen, Hausübungen und Lernziele erscheinen hier.</p>
+            </div>
+          </section>
+        </section>
+      </section>
     </main>
   </div>
   <script type="module" src="./js/dashboard.js"></script>
   <script type="module" src="./js/timetable.js"></script>
   <script type="module" src="./js/subjects.js"></script>
+  <script type="module" src="./js/applications.js"></script>
+  <script type="module" src="./js/tasks.js"></script>
   <script type="module" src="./js/navigation.js"></script>
 </body>
 </html>

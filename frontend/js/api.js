@@ -96,3 +96,70 @@ export function createGrade(grade) {
 export function deleteGrade(id) {
   return requestJson("/api/grades/" + encodeURIComponent(id), { method: "DELETE" });
 }
+
+export async function getApplications() {
+  const payload = await requestJson("/api/applications");
+  if (!payload || !Array.isArray(payload.applications)) {
+    throw new Error("Die Antwort des Backends enthält keine gültige Bewerbungsliste.");
+  }
+  return payload.applications;
+}
+
+export function createApplication(application) {
+  return requestJson("/api/applications", {
+    method: "POST",
+    body: JSON.stringify(application)
+  });
+}
+
+export function updateApplication(id, application) {
+  return requestJson("/api/applications/" + encodeURIComponent(id), {
+    method: "PUT",
+    body: JSON.stringify(application)
+  });
+}
+
+export function updateApplicationStatus(id, status) {
+  return requestJson("/api/applications/" + encodeURIComponent(id) + "/status", {
+    method: "PATCH",
+    body: JSON.stringify({ status })
+  });
+}
+
+export async function getTasks(signal) {
+  const payload = await requestJson("/api/tasks", { signal });
+  if (!payload || !Array.isArray(payload.tasks)) {
+    throw new Error("Die Antwort des Backends enthält keine gültige Aufgabenliste.");
+  }
+  return payload.tasks;
+}
+
+export async function getUpcomingTasks(limit = 3, signal) {
+  const payload = await requestJson("/api/tasks/upcoming?limit=" + encodeURIComponent(limit), { signal });
+  if (!payload || !Array.isArray(payload.tasks)) {
+    throw new Error("Die Antwort des Backends enthält keine gültigen anstehenden Aufgaben.");
+  }
+  return payload.tasks;
+}
+
+export function createTask(task) {
+  return requestJson("/api/tasks", { method: "POST", body: JSON.stringify(task) });
+}
+
+export function updateTask(id, task) {
+  return requestJson("/api/tasks/" + encodeURIComponent(id), {
+    method: "PUT",
+    body: JSON.stringify(task)
+  });
+}
+
+export function updateTaskStatus(id, status) {
+  return requestJson("/api/tasks/" + encodeURIComponent(id) + "/status", {
+    method: "PATCH",
+    body: JSON.stringify({ status })
+  });
+}
+
+export function deleteTask(id) {
+  return requestJson("/api/tasks/" + encodeURIComponent(id), { method: "DELETE" });
+}
